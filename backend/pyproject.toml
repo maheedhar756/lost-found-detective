@@ -1,0 +1,17 @@
+[project]
+name = "findguard-ai"
+version = "1.0.0"
+description = "FindGuard AI - Multi-Agent Lost & Found Detective"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]
