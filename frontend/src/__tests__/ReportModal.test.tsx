@@ -119,6 +119,30 @@ describe('ReportModal accessibility and submission', () => {
     ).toBeInTheDocument();
   });
 
+  it('autofills realistic sample found item with one click', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>', { status: 200 }),
+    );
+
+    render(
+      <ReportModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+        onInspectMatch={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /fill sample found item/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/item title/i)).toHaveValue('Navy Herschel Canvas Backpack');
+    });
+    expect(screen.getByRole('radio', { name: /i found an item/i })).toBeChecked();
+    expect(screen.getByAltText(/uploaded item preview/i)).toBeInTheDocument();
+  });
+
   it('closes when Escape is pressed', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

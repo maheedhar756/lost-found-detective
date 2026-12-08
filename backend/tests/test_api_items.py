@@ -53,12 +53,12 @@ def test_item_filtering_search_and_pagination(client: TestClient) -> None:
 
 
 def test_create_item_resizes_image_and_serves_uuid_asset(
-    client: TestClient,
+    auth_client: TestClient,
     isolated_env,
 ) -> None:
     """Uploading a large valid PNG resizes it to <= 1024px and saves under a uuid4 name."""
     large_png = make_test_image_bytes(width=1600, height=1200, color=(20, 45, 110), fmt="PNG")
-    resp = client.post(
+    resp = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "LOST",
@@ -86,13 +86,13 @@ def test_create_item_resizes_image_and_serves_uuid_asset(
     with Image.open(saved_file) as img:
         assert max(img.size) <= 1024
 
-    fetch_img = client.get(item["image_url"])
+    fetch_img = auth_client.get(item["image_url"])
     assert fetch_img.status_code == 200
 
 
-def test_create_item_rejects_invalid_payloads(client: TestClient) -> None:
+def test_create_item_rejects_invalid_payloads(auth_client: TestClient) -> None:
     """Invalid report_type or malformed event_time yields 422."""
-    bad_type = client.post(
+    bad_type = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "STOLEN",
@@ -105,7 +105,7 @@ def test_create_item_rejects_invalid_payloads(client: TestClient) -> None:
     )
     assert bad_type.status_code == 422
 
-    bad_time = client.post(
+    bad_time = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "LOST",

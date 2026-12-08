@@ -17,11 +17,14 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from backend.agents.orchestrator import LostFoundOrchestrator
+from backend.core.auth import get_current_user
 from backend.core.config import get_settings
 from backend.core.database import get_db
+from backend.core.firebase_admin import sync_item_to_firestore, sync_match_to_firestore
 from backend.core.image_utils import validate_and_save_image
 from backend.core.security import get_client_ip, rate_limiter
 from backend.models.item import Item
+from backend.models.user import User
 from backend.schemas.item import (
     ItemCreateResponse,
     ItemDetailResponse,
@@ -79,10 +82,11 @@ async def create_item(
     description: Annotated[str, Form(...)],
     location_name: Annotated[str, Form(...)],
     event_time: Annotated[str, Form(...)],
-    contact_handle: Annotated[str, Form(...)],
+    contact_handle: Annotated[str | None, Form()] = None,
     category: Annotated[str, Form()] = "Other",
     location_zone: Annotated[str, Form()] = "Campus Core",
     image: Annotated[UploadFile | None, File()] = None,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ItemCreateResponse:
     """Submit a new Lost or Found report and run the multi-agent pipeline."""
@@ -99,11 +103,15 @@ async def create_item(
     clean_title = title.strip()
     clean_desc = description.strip()
     clean_loc = location_name.strip()
-    clean_contact = contact_handle.strip()
-    if len(clean_title) < 3 or len(clean_desc) < 5 or len(clean_loc) < 2 or len(clean_contact) < 2:
+    clean_contact = (
+        contact_handle.strip()
+        if contact_handle and contact_handle.strip()
+        else current_user.email
+    )
+    if len(clean_title) < 3 or len(clean_desc) < 5 or len(clean_loc) < 2:
         raise HTTPException(
             status_code=422,
-            detail="Title, description, location, and contact handle must not be blank.",
+            detail="Title, description, and location must not be blank.",
         )
 
     try:
@@ -150,6 +158,14 @@ async def create_item(
         category_hint=category.strip() or None,
     )
 
+    sync_item_to_firestore(new_item)
+    for m in created_matches:
+        sync_match_to_firestore(m)
+        if m.lost_item_id != new_item.id and m.lost_item is not None:
+            sync_item_to_firestore(m.lost_item)
+        if m.found_item_id != new_item.id and m.found_item is not None:
+            sync_item_to_firestore(m.found_item)
+
     match_summaries = [
         MatchSummaryForItem(
             id=m.id,
@@ -181,6 +197,7 @@ async def create_item(
 async def recover_item(
     item_id: str,
     payload: ItemRecoverRequest,
+    _current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ItemRecoverResponse:
     """Confirm physical handover using the 6-character recovery code."""
@@ -198,6 +215,7 @@ async def recover_item(
         item=item,
         handover_code=payload.handover_code,
     )
+    sync_item_to_firestore(updated_item)
     return ItemRecoverResponse(
         item=ItemPublic.from_orm_item(updated_item),
         message="Handover confirmed. Item status updated to RECOVERED.",

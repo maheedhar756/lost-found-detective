@@ -8,16 +8,35 @@ from sqlalchemy.orm import Session
 
 from backend.agents.matcher_agent import MatcherAgent
 from backend.agents.notifier_agent import NotifierAgent
+from backend.core.auth import hash_password
 from backend.models.item import Item
 from backend.models.match import Match
 from backend.models.trace import AgentTrace
+from backend.models.user import User
 
 
 def seed_demo_data(db: Session) -> bool:
-    """Populate realistic campus demo items, active matches, traces, and alerts if DB is empty."""
+    """Populate demo user, campus items, active matches, traces, and alerts if missing."""
+    demo_email = "maheedhar@campus.edu"
+    existing_user = db.scalar(select(User).where(User.email == demo_email))
+    seeded_anything = False
+    if existing_user is None:
+        db.add(
+            User(
+                full_name="Maheedhar A.",
+                email=demo_email,
+                campus_id="STU-2026-041",
+                password_hash=hash_password("CampusDemo@2026"),
+            )
+        )
+        db.flush()
+        seeded_anything = True
+
     existing_count = int(db.scalar(select(func.count(Item.id))) or 0)
     if existing_count > 0:
-        return False
+        if seeded_anything:
+            db.commit()
+        return seeded_anything
 
     now = datetime.now(UTC)
 

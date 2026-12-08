@@ -14,16 +14,18 @@ class VerificationQuestionPublic(BaseModel):
 class VerificationStartRequest(BaseModel):
     """Request payload to start or resume a 3-question ownership claim."""
 
-    claimant_handle: str = Field(..., min_length=2, max_length=120)
+    claimant_handle: str | None = Field(default=None, max_length=120)
 
     @field_validator("claimant_handle")
     @classmethod
-    def strip_handle(cls, value: str) -> str:
-        """Trim whitespace and ensure handle is non-empty."""
+    def strip_handle(cls, value: str | None) -> str | None:
+        """Trim whitespace when handle is provided."""
+        if value is None:
+            return None
         cleaned = value.strip()
-        if len(cleaned) < 2:
+        if cleaned and len(cleaned) < 2:
             raise ValueError("Claimant handle must be at least 2 characters.")
-        return cleaned
+        return cleaned or None
 
 
 class VerificationStartResponse(BaseModel):

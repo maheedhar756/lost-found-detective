@@ -10,6 +10,7 @@ from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core import config, database
+from backend.core.firebase_admin import reset_firebase_cache
 from backend.core.security import rate_limiter
 from backend.main import create_app
 from backend.services.seed_service import seed_demo_data
@@ -25,11 +26,15 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file.as_posix()}")
     monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
     monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT_JSON", "")
+    monkeypatch.setenv("SECRET_KEY", "pytest-deterministic-signing-key-32bytes")
     monkeypatch.setenv("RATE_LIMIT_REPORT_PER_MINUTE", "15")
     monkeypatch.setenv("RATE_LIMIT_VERIFY_PER_MINUTE", "20")
+    monkeypatch.setenv("RATE_LIMIT_AUTH_PER_MINUTE", "20")
 
     config.get_settings.cache_clear()
     rate_limiter.reset()
+    reset_firebase_cache()
 
     test_engine = database.build_engine(f"sqlite:///{db_file.as_posix()}")
     test_session_local = sessionmaker(
@@ -54,6 +59,7 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     test_engine.dispose()
     config.get_settings.cache_clear()
     rate_limiter.reset()
+    reset_firebase_cache()
 
 
 @pytest.fixture()
@@ -77,6 +83,19 @@ def client(isolated_env) -> Generator[TestClient, None, None]:
     app.dependency_overrides[database.get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture()
+def auth_client(client: TestClient) -> TestClient:
+    """Return a TestClient authenticated as the seeded demo student."""
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "maheedhar@campus.edu", "password": "CampusDemo@2026"},
+    )
+    assert login_resp.status_code == 200
+    token = login_resp.json()["access_token"]
+    client.headers.update({"Authorization": f"Bearer {token}"})
+    return client
 
 
 def make_test_image_bytes(

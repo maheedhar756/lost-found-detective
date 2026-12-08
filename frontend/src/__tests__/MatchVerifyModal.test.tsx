@@ -115,7 +115,7 @@ describe('MatchVerifyModal scores, agent trace, and verification flow', () => {
       'aria-valuenow',
       '92',
     );
-    expect(screen.getByText('MatcherAgent')).toBeInTheDocument();
+    expect(screen.getByText(/1\. cross-campus match found/i)).toBeInTheDocument();
 
     await user.type(
       screen.getByLabelText(/your campus email or handle/i),
@@ -144,6 +144,17 @@ describe('MatchVerifyModal scores, agent trace, and verification flow', () => {
     await waitFor(() => {
       expect(screen.getByText(/handover pickup code: k9p4m2/i)).toBeInTheDocument();
     });
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    await user.click(screen.getByRole('button', { name: /copy code/i }));
+    expect(writeText).toHaveBeenCalledWith('K9P4M2');
+    expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument();
+    expect(screen.getByText(/handover code k9p4m2 copied to clipboard/i)).toBeInTheDocument();
     expect(onItemUpdated).toHaveBeenCalled();
   });
 });

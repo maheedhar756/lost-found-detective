@@ -19,10 +19,10 @@ def test_security_headers_and_csp(client: TestClient) -> None:
     assert "img-src 'self' data: blob:" in csp
 
 
-def test_rejects_oversized_upload(client: TestClient) -> None:
+def test_rejects_oversized_upload(auth_client: TestClient) -> None:
     """Uploads exceeding 5 MB are rejected with 413."""
     oversized = b"\x89PNG\r\n\x1a\n" + (b"0" * (5 * 1024 * 1024 + 64))
-    resp = client.post(
+    resp = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "FOUND",
@@ -37,9 +37,9 @@ def test_rejects_oversized_upload(client: TestClient) -> None:
     assert resp.status_code == 413
 
 
-def test_rejects_spoofed_image_and_bad_mime(client: TestClient) -> None:
+def test_rejects_spoofed_image_and_bad_mime(auth_client: TestClient) -> None:
     """Spoofed executable/text bytes disguised as JPEG or invalid MIME are rejected with 400."""
-    spoofed = client.post(
+    spoofed = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "FOUND",
@@ -53,7 +53,7 @@ def test_rejects_spoofed_image_and_bad_mime(client: TestClient) -> None:
     )
     assert spoofed.status_code == 400
 
-    bad_mime = client.post(
+    bad_mime = auth_client.post(
         "/api/v1/items",
         data={
             "report_type": "FOUND",
@@ -80,7 +80,7 @@ def test_blocks_path_traversal_on_asset_routes(client: TestClient) -> None:
     assert r3.status_code == 400
 
 
-def test_rate_limiting_on_report_creation(client: TestClient, monkeypatch) -> None:
+def test_rate_limiting_on_report_creation(auth_client: TestClient, monkeypatch) -> None:
     """Exceeding per-minute report creation rate limit returns HTTP 429."""
     monkeypatch.setenv("RATE_LIMIT_REPORT_PER_MINUTE", "2")
     config.get_settings.cache_clear()
@@ -94,7 +94,7 @@ def test_rate_limiting_on_report_creation(client: TestClient, monkeypatch) -> No
         "event_time": datetime.now(UTC).isoformat(),
         "contact_handle": "rl@campus.edu",
     }
-    assert client.post("/api/v1/items", data=payload).status_code == 201
-    assert client.post("/api/v1/items", data=payload).status_code == 201
-    third = client.post("/api/v1/items", data=payload)
+    assert auth_client.post("/api/v1/items", data=payload).status_code == 201
+    assert auth_client.post("/api/v1/items", data=payload).status_code == 201
+    third = auth_client.post("/api/v1/items", data=payload)
     assert third.status_code == 429

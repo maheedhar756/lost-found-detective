@@ -1,4 +1,5 @@
 export type ReportType = 'LOST' | 'FOUND';
+export type AppRoute = '/' | '/browse' | '/matches' | '/how-it-works' | '/login';
 export type ItemStatus = 'OPEN' | 'MATCHED' | 'VERIFIED' | 'RECOVERED';
 export type VerificationVerdict = 'PENDING' | 'VERIFIED' | 'NEEDS_REVIEW' | 'REJECTED';
 
@@ -151,4 +152,31 @@ export interface HealthResponse {
   status: string;
   db_ok: boolean;
   gemini_configured: boolean;
+  firebase_configured?: boolean;
+}
+
+export interface UserPublic {
+  id: string;
+  full_name: string;
+  email: string;
+  campus_id: string | null;
+  created_at: string;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: 'bearer';
+  user: UserPublic;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  campus_id?: string;
+  password: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
 }

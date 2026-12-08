@@ -1,5 +1,6 @@
 """Application settings loaded via Pydantic BaseSettings."""
 
+import secrets
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -30,6 +31,9 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    firebase_service_account_json: str = ""
+    secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    auth_token_ttl_seconds: int = 86400
 
     database_url: str = Field(
         default_factory=lambda: f"sqlite:///{(_default_data_dir() / 'lostfound.db').as_posix()}"
@@ -43,6 +47,7 @@ class Settings(BaseSettings):
     max_image_dimension: int = 1024
     rate_limit_report_per_minute: int = 15
     rate_limit_verify_per_minute: int = 20
+    rate_limit_auth_per_minute: int = 20
     match_threshold: float = 0.55
 
     @property

@@ -11,11 +11,11 @@ def _get_backpack_match_id(client: TestClient) -> tuple[str, str]:
     raise AssertionError("Seeded backpack match not found")
 
 
-def test_verification_success_reveals_marks_and_allows_recovery(client: TestClient) -> None:
+def test_verification_success_reveals_marks_and_allows_recovery(auth_client: TestClient) -> None:
     """Passing the 3-question challenge issues a handover code and unlocks recovery."""
-    match_id, found_item_id = _get_backpack_match_id(client)
+    match_id, found_item_id = _get_backpack_match_id(auth_client)
 
-    start_resp = client.post(
+    start_resp = auth_client.post(
         f"/api/v1/matches/{match_id}/verify/start",
         json={"claimant_handle": "mrivera@campus.edu"},
     )
@@ -24,7 +24,7 @@ def test_verification_success_reveals_marks_and_allows_recovery(client: TestClie
     assert len(start_data["questions"]) == 3
     assert start_data["attempts_remaining"] == 3
 
-    submit_resp = client.post(
+    submit_resp = auth_client.post(
         f"/api/v1/matches/{match_id}/verify/submit",
         json={
             "claim_id": start_data["claim_id"],
@@ -42,19 +42,19 @@ def test_verification_success_reveals_marks_and_allows_recovery(client: TestClie
     assert handover_code is not None and len(handover_code) == 6
 
     # Private distinguishing marks are now visible on verified item detail
-    detail = client.get(f"/api/v1/items/{found_item_id}").json()
+    detail = auth_client.get(f"/api/v1/items/{found_item_id}").json()
     assert detail["item"]["status"] == "VERIFIED"
     assert detail["item"]["private_distinguishing_marks"] is not None
 
     # Wrong handover code fails
-    bad_recover = client.patch(
+    bad_recover = auth_client.patch(
         f"/api/v1/items/{found_item_id}/recover",
         json={"handover_code": "ZZZZZZ"},
     )
     assert bad_recover.status_code == 400
 
     # Valid handover code marks RECOVERED
-    ok_recover = client.patch(
+    ok_recover = auth_client.patch(
         f"/api/v1/items/{found_item_id}/recover",
         json={"handover_code": handover_code},
     )
@@ -62,11 +62,11 @@ def test_verification_success_reveals_marks_and_allows_recovery(client: TestClie
     assert ok_recover.json()["item"]["status"] == "RECOVERED"
 
 
-def test_wrong_answers_and_brute_force_lockout(client: TestClient) -> None:
+def test_wrong_answers_and_brute_force_lockout(auth_client: TestClient) -> None:
     """Three failed verification attempts lock out further guessing with HTTP 429."""
-    match_id, _ = _get_backpack_match_id(client)
+    match_id, _ = _get_backpack_match_id(auth_client)
 
-    start_data = client.post(
+    start_data = auth_client.post(
         f"/api/v1/matches/{match_id}/verify/start",
         json={"claimant_handle": "attacker@campus.edu"},
     ).json()
@@ -74,7 +74,7 @@ def test_wrong_answers_and_brute_force_lockout(client: TestClient) -> None:
 
     wrong_answers = ["red stripe", "broken buckle", "lost at cafeteria"]
     for expected_remaining in (2, 1, 0):
-        attempt = client.post(
+        attempt = auth_client.post(
             f"/api/v1/matches/{match_id}/verify/submit",
             json={"claim_id": claim_id, "answers": wrong_answers},
         )
@@ -86,7 +86,7 @@ def test_wrong_answers_and_brute_force_lockout(client: TestClient) -> None:
             assert body["verdict"] == "REJECTED"
 
     # 4th attempt is locked out
-    locked = client.post(
+    locked = auth_client.post(
         f"/api/v1/matches/{match_id}/verify/submit",
         json={"claim_id": claim_id, "answers": wrong_answers},
     )

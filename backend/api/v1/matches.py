@@ -6,10 +6,13 @@ from sqlalchemy.orm import Session
 
 from backend.agents.orchestrator import LostFoundOrchestrator
 from backend.agents.verifier_agent import MAX_VERIFICATION_ATTEMPTS
+from backend.core.auth import get_current_user
 from backend.core.config import get_settings
 from backend.core.database import get_db
+from backend.core.firebase_admin import sync_item_to_firestore, sync_match_to_firestore
 from backend.core.security import get_client_ip, rate_limiter
 from backend.models.match import Match
+from backend.models.user import User
 from backend.models.verification import VerificationClaim
 from backend.schemas.match import MatchListResponse, MatchPublic
 from backend.schemas.verification import (
@@ -62,6 +65,7 @@ async def start_verification(
     match_id: str,
     payload: VerificationStartRequest,
     request: Request,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> VerificationStartResponse:
     """Start or resume a 3-question ownership verification challenge."""
@@ -72,10 +76,11 @@ async def start_verification(
     if match is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found.")
 
+    claimant = payload.claimant_handle or current_user.email
     claim, _ = await orchestrator.on_verification_started(
         db=db,
         match=match,
-        claimant_handle=payload.claimant_handle,
+        claimant_handle=claimant,
     )
     attempts_remaining = max(0, MAX_VERIFICATION_ATTEMPTS - claim.attempt_count)
     return VerificationStartResponse(
@@ -93,6 +98,7 @@ async def submit_verification(
     match_id: str,
     payload: VerificationSubmitRequest,
     request: Request,
+    _current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> VerificationSubmitResponse:
     """Evaluate claimant's 3 answers via VerifierAgent and issue handover code on pass."""
@@ -116,6 +122,11 @@ async def submit_verification(
         claim=claim,
         answers=payload.answers,
     )
+    sync_match_to_firestore(match)
+    if match.lost_item is not None:
+        sync_item_to_firestore(match.lost_item)
+    if match.found_item is not None:
+        sync_item_to_firestore(match.found_item)
     attempts_remaining = max(0, MAX_VERIFICATION_ATTEMPTS - updated_claim.attempt_count)
     return VerificationSubmitResponse(
         claim_id=updated_claim.id,

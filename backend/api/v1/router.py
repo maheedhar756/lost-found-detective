@@ -7,12 +7,14 @@ from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from backend.api.v1 import items, matches, notifications, traces
+from backend.api.v1 import auth, items, matches, notifications, traces
 from backend.core.config import get_settings
 from backend.core.database import get_db
+from backend.core.firebase_admin import is_firebase_admin_configured
 from backend.core.image_utils import validate_seed_filename, validate_upload_filename
 
 api_v1_router = APIRouter(prefix="/api/v1")
+api_v1_router.include_router(auth.router)
 api_v1_router.include_router(items.router)
 api_v1_router.include_router(matches.router)
 api_v1_router.include_router(notifications.router)
@@ -30,6 +32,7 @@ async def healthcheck(db: Session = Depends(get_db)) -> dict[str, object]:
         "status": "ok",
         "db_ok": True,
         "gemini_configured": bool(settings.gemini_api_key.strip()),
+        "firebase_configured": is_firebase_admin_configured(),
     }
 
 

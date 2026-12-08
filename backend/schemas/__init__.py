@@ -1,5 +1,6 @@
 """Pydantic v2 request and response schemas."""
 
+from backend.schemas.auth import AuthTokenResponse, LoginRequest, RegisterRequest, UserResponse
 from backend.schemas.item import (
     ItemCreateResponse,
     ItemDetailResponse,
@@ -20,6 +21,10 @@ from backend.schemas.verification import (
 )
 
 __all__ = [
+    "RegisterRequest",
+    "LoginRequest",
+    "UserResponse",
+    "AuthTokenResponse",
     "ItemPublic",
     "ItemListResponse",
     "ItemDetailResponse",
